@@ -2,8 +2,16 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
 import { useOrganization } from '@/contexts/OrganizationContext';
-import { searchOrganizations, Organization } from '@/lib/firebase/organizations';
+import {
+  searchOrganizations,
+  Organization,
+  getUserInvitations,
+  acceptInvitation,
+  declineInvitation,
+  OrganizationInvitation
+} from '@/lib/firebase/organizations';
 import { getProfilesByOrganization, ProfileListItem } from '@/lib/firebase/profiles';
 
 interface SmartOrgSelectorProps {
@@ -12,17 +20,21 @@ interface SmartOrgSelectorProps {
 
 export const SmartOrgSelector: React.FC<SmartOrgSelectorProps> = ({ onOrgSelected }) => {
   const router = useRouter();
-  const { organizations, currentOrganization, setCurrentOrganization, createNewOrganization, joinExistingOrganization } = useOrganization();
-  
+  const { user } = useAuth();
+  const { organizations, currentOrganization, setCurrentOrganization, createNewOrganization, joinExistingOrganization, refreshOrganizations } = useOrganization();
+
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<Organization[]>([]);
   const [searching, setSearching] = useState(false);
+  const [invitations, setInvitations] = useState<OrganizationInvitation[]>([]);
+  const [loadingInvitations, setLoadingInvitations] = useState(true);
   const [previewProfiles, setPreviewProfiles] = useState<{ [orgId: string]: ProfileListItem[] }>({});
   const [loadingPreviews, setLoadingPreviews] = useState<{ [orgId: string]: boolean }>({});
   const [creatingNew, setCreatingNew] = useState(false);
   const [newOrgName, setNewOrgName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [processingInvite, setProcessingInvite] = useState<string | null>(null);
 
   // Auto-select and navigate if user has only one organization
   useEffect(() => {
@@ -33,6 +45,27 @@ export const SmartOrgSelector: React.FC<SmartOrgSelectorProps> = ({ onOrgSelecte
       router.push('/browse');
     }
   }, [organizations, currentOrganization, setCurrentOrganization, onOrgSelected, router]);
+
+  // Load user invitations
+  useEffect(() => {
+    const loadInvitations = async () => {
+      if (!user?.email) {
+        setLoadingInvitations(false);
+        return;
+      }
+
+      try {
+        const userInvitations = await getUserInvitations(user.email);
+        setInvitations(userInvitations);
+      } catch (error) {
+        console.error('Error loading invitations:', error);
+      } finally {
+        setLoadingInvitations(false);
+      }
+    };
+
+    loadInvitations();
+  }, [user]);
 
   // Load preview profiles for organizations
   const loadPreview = async (orgId: string) => {
@@ -99,6 +132,39 @@ export const SmartOrgSelector: React.FC<SmartOrgSelectorProps> = ({ onOrgSelecte
       setError(err instanceof Error ? err.message : 'Failed to join organization');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAcceptInvitation = async (invitation: OrganizationInvitation) => {
+    if (!user) return;
+
+    setProcessingInvite(invitation.id);
+    setError('');
+
+    try {
+      await acceptInvitation(invitation.id, user.uid);
+      await refreshOrganizations();
+      // Remove the invitation from the list
+      setInvitations(prev => prev.filter(inv => inv.id !== invitation.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to accept invitation');
+    } finally {
+      setProcessingInvite(null);
+    }
+  };
+
+  const handleDeclineInvitation = async (invitationId: string) => {
+    setProcessingInvite(invitationId);
+    setError('');
+
+    try {
+      await declineInvitation(invitationId);
+      // Remove the invitation from the list
+      setInvitations(prev => prev.filter(inv => inv.id !== invitationId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to decline invitation');
+    } finally {
+      setProcessingInvite(null);
     }
   };
 
@@ -220,12 +286,81 @@ export const SmartOrgSelector: React.FC<SmartOrgSelectorProps> = ({ onOrgSelecte
         </div>
       )}
 
-      {/* Search */}
+      {/* User's Organizations - Always show first */}
+      {organizations.length > 0 ? (
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">Your Organizations</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {organizations.map((org) => (
+              <OrganizationCard key={org.id} org={org} isUserOrg={true} />
+            ))}
+          </div>
+        </div>
+      ) : (
+        !loadingInvitations && invitations.length === 0 && (
+          <div className="mb-8 bg-blue-50 border border-blue-200 rounded-lg p-6 text-center">
+            <h2 className="text-lg font-semibold text-gray-900 mb-2">Welcome to AboutMe Cards!</h2>
+            <p className="text-gray-600 mb-4">
+              You're not part of any organizations yet. You can:
+            </p>
+            <ul className="text-sm text-gray-600 space-y-1 mb-4">
+              <li>• Search for existing organizations to join</li>
+              <li>• Create your own organization</li>
+              <li>• Wait for an invitation from a colleague</li>
+            </ul>
+          </div>
+        )
+      )}
+
+      {/* Pending Invitations */}
+      {!loadingInvitations && invitations.length > 0 && (
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">Pending Invitations</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {invitations.map((invitation) => (
+              <div
+                key={invitation.id}
+                className="border rounded-xl p-6 bg-yellow-50 border-yellow-200"
+              >
+                <div className="mb-4">
+                  <h3 className="text-lg font-semibold text-gray-900">{invitation.organizationName}</h3>
+                  <p className="text-sm text-gray-600 mt-1">
+                    Invited by {invitation.inviterName}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {new Date(invitation.createdAt?.toDate ? invitation.createdAt.toDate() : invitation.createdAt).toLocaleDateString()}
+                  </p>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleAcceptInvitation(invitation)}
+                    disabled={processingInvite === invitation.id}
+                    className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium disabled:opacity-50"
+                  >
+                    {processingInvite === invitation.id ? 'Processing...' : 'Accept'}
+                  </button>
+                  <button
+                    onClick={() => handleDeclineInvitation(invitation.id)}
+                    disabled={processingInvite === invitation.id}
+                    className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-sm font-medium disabled:opacity-50"
+                  >
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Search Section */}
       <div className="mb-8">
-        <div className="relative max-w-md mx-auto">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Find Organizations</h2>
+        <div className="relative max-w-md">
           <input
             type="text"
-            placeholder="Search organizations..."
+            placeholder="Search organizations to join..."
             value={searchTerm}
             onChange={(e) => handleSearch(e.target.value)}
             className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -236,22 +371,10 @@ export const SmartOrgSelector: React.FC<SmartOrgSelectorProps> = ({ onOrgSelecte
         </div>
       </div>
 
-      {/* User's Organizations */}
-      {organizations.length > 0 && (
-        <div className="mb-8">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Your Organizations</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {organizations.map((org) => (
-              <OrganizationCard key={org.id} org={org} isUserOrg={true} />
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Search Results */}
       {searchResults.length > 0 && (
         <div className="mb-8">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Organizations You Can Join</h2>
+          <h3 className="text-lg font-medium text-gray-900 mb-4">Search Results</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {searchResults.map((org) => (
               <OrganizationCard key={org.id} org={org} isUserOrg={false} />

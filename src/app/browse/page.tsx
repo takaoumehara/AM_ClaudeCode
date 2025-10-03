@@ -4,10 +4,12 @@ import { useState, useEffect } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { Header } from '@/components/layout/Header';
 import { useOrganization } from '@/contexts/OrganizationContext';
+import { useOrganizationRouting } from '@/hooks/useOrganizationRouting';
 import { ProfileCardView } from '@/components/profiles/ProfileCardView';
 import { ProfileListView } from '@/components/profiles/ProfileListView';
 import { SkillsMapView } from '@/components/skills-map/SkillsMapView';
 import { SmartOrgSelector } from '@/components/onboarding/SmartOrgSelector';
+import { MobileOrganizationBar } from '@/components/layout/MobileOrganizationBar';
 import { ProfileSkeleton } from '@/components/common/ProfileSkeleton';
 import { getProfilesByOrganization, type ProfileListItem } from '@/lib/firebase/profiles';
 
@@ -15,6 +17,7 @@ type ViewMode = 'cards' | 'list' | 'skills-map';
 
 export default function BrowsePage() {
   const { currentOrganization } = useOrganization();
+  useOrganizationRouting(); // Enable URL routing for organization context
   const [profiles, setProfiles] = useState<ProfileListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [switchingOrg, setSwitchingOrg] = useState(false);
@@ -41,6 +44,11 @@ export default function BrowsePage() {
       if (isOrgSwitch) {
         setSwitchingOrg(true);
         setLoading(false);
+        
+        // Reset filters when switching organizations
+        setSearchTerm('');
+        setSelectedSkills([]);
+        setSelectedTeams([]);
       } else {
         setLoading(true);
         setSwitchingOrg(false);
@@ -136,6 +144,7 @@ export default function BrowsePage() {
           currentView={viewMode}
           onViewChange={handleViewChange}
         />
+        <MobileOrganizationBar />
 
         {/* Main Content */}
         <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">

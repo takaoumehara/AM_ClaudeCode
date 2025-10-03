@@ -44,7 +44,7 @@ export const createUserProfile = async (userId: string, profileData: Partial<Use
   try {
     const userDocRef = doc(db, 'users', userId);
     const userDoc = await getDoc(userDocRef);
-    
+
     if (userDoc.exists()) {
       // Update existing profile
       await updateDoc(userDocRef, profileData);
@@ -61,12 +61,43 @@ export const createUserProfile = async (userId: string, profileData: Partial<Use
         personal: profileData.personal || {},
         profiles: profileData.profiles || {},
       };
-      
+
       await setDoc(userDocRef, defaultProfile);
     }
   } catch (error) {
     console.error('Error creating/updating user profile:', error);
     throw new Error('Failed to save profile');
+  }
+};
+
+// Update user profile (with deep merge for nested objects)
+export const updateUserProfile = async (userId: string, profileData: Partial<UserProfile>): Promise<void> => {
+  try {
+    const userDocRef = doc(db, 'users', userId);
+    const userDoc = await getDoc(userDocRef);
+
+    if (userDoc.exists()) {
+      const existingData = userDoc.data() as UserProfile;
+
+      // Deep merge personal settings to preserve visibility
+      if (profileData.personal) {
+        profileData.personal = {
+          ...existingData.personal,
+          ...profileData.personal,
+          visibility: {
+            ...existingData.personal?.visibility,
+            ...profileData.personal.visibility
+          }
+        };
+      }
+
+      await updateDoc(userDocRef, profileData);
+    } else {
+      await createUserProfile(userId, profileData);
+    }
+  } catch (error) {
+    console.error('Error updating user profile:', error);
+    throw new Error('Failed to update profile');
   }
 };
 

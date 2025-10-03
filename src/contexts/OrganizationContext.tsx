@@ -19,6 +19,7 @@ interface OrganizationContextType {
   organizations: Organization[];
   currentOrganization: Organization | null;
   loading: boolean;
+  switchingOrganization: boolean;
   setCurrentOrganization: (org: Organization | null) => void;
   createNewOrganization: (name: string) => Promise<string>;
   joinExistingOrganization: (orgId: string) => Promise<void>;
@@ -29,6 +30,7 @@ const OrganizationContext = createContext<OrganizationContextType>({
   organizations: [],
   currentOrganization: null,
   loading: true,
+  switchingOrganization: false,
   setCurrentOrganization: () => {},
   createNewOrganization: async () => '',
   joinExistingOrganization: async () => {},
@@ -46,6 +48,7 @@ export const OrganizationProvider: React.FC<OrganizationProviderProps> = ({
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [currentOrganization, setCurrentOrganization] = useState<Organization | null>(null);
   const [loading, setLoading] = useState(true);
+  const [switchingOrganization, setSwitchingOrganization] = useState(false);
 
   // Load user's organizations
   const loadOrganizations = async () => {
@@ -115,14 +118,35 @@ export const OrganizationProvider: React.FC<OrganizationProviderProps> = ({
     await loadOrganizations();
   };
 
-  const handleSetCurrentOrganization = (org: Organization | null) => {
-    setCurrentOrganization(org);
+  const handleSetCurrentOrganization = async (org: Organization | null) => {
+    if (org?.id === currentOrganization?.id) return;
+    
+    setSwitchingOrganization(true);
+    
+    try {
+      // Optimistic update for instant UI feedback
+      setCurrentOrganization(org);
+      
+      // Simulate API call for organization switch
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
+      // TODO: Add actual API call to log organization switch
+      // await logOrganizationSwitch(org?.id);
+      
+    } catch (error) {
+      console.error('Error switching organization:', error);
+      // Revert on error
+      setCurrentOrganization(currentOrganization);
+    } finally {
+      setSwitchingOrganization(false);
+    }
   };
 
   const value = {
     organizations,
     currentOrganization,
     loading,
+    switchingOrganization,
     setCurrentOrganization: handleSetCurrentOrganization,
     createNewOrganization,
     joinExistingOrganization,

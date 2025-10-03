@@ -22,11 +22,15 @@ export const applyVisibilityRules = (
     return {
       visibleProfile: profile,
       sectionVisibility: {
-        core: true,
+        name: true,
+        photo: true,
+        title: true,
         skills: true,
-        personal: true,
         experience: true,
+        projects: true,
+        interests: true,
         contact: true,
+        personal: true,
         all: true
       },
       reasons: {}
@@ -35,77 +39,63 @@ export const applyVisibilityRules = (
 
   // Default visibility settings - these would typically come from the user's privacy settings
   const defaultVisibility = {
-    core: true,        // Basic info (name, title) is usually public
+    name: true,        // Name is always visible
+    photo: true,       // Photo is usually visible
+    title: true,       // Title is usually visible
     skills: true,      // Skills are usually public in professional contexts
-    personal: false,   // Personal info is private by default
     experience: true,  // Teams/experience is usually visible to organization members
-    contact: false     // Contact info is private by default
+    projects: true,    // Projects are usually visible
+    interests: false,  // Personal interests are private by default
+    contact: false,    // Contact info is private by default
+    personal: false    // Personal details are private by default
   };
 
-  // Apply user's custom visibility settings if they exist
-  const userVisibilitySettings = profile.personal?.show || {};
-  
+  // Get user's per-organization visibility settings
+  const orgVisibilitySettings = profile.personal?.visibility?.[context.organizationId || ''] || {};
+
   const sectionVisibility: { [key: string]: boolean } = {};
   const reasons: { [key: string]: string } = {};
 
-  // Core information (name, title, photo)
-  sectionVisibility.core = true; // Always visible
-  
-  // Skills section
-  sectionVisibility.skills = getUserVisibilitySetting(
-    userVisibilitySettings,
-    'skills',
-    context.organizationId,
-    defaultVisibility.skills
-  );
-  if (!sectionVisibility.skills) {
-    reasons.skills = 'User has restricted skills visibility';
-  }
+  // Apply visibility for each field
+  const fields = ['name', 'photo', 'title', 'skills', 'experience', 'projects', 'interests', 'contact', 'personal'];
 
-  // Personal information
-  sectionVisibility.personal = getUserVisibilitySetting(
-    userVisibilitySettings,
-    'personal',
-    context.organizationId,
-    defaultVisibility.personal
-  );
-  if (!sectionVisibility.personal) {
-    reasons.personal = 'User has kept personal information private';
-  }
+  fields.forEach(field => {
+    // Check if there's a specific setting for this field in this organization
+    if (orgVisibilitySettings[field] !== undefined) {
+      sectionVisibility[field] = orgVisibilitySettings[field];
+    } else {
+      // Fall back to default visibility
+      sectionVisibility[field] = defaultVisibility[field as keyof typeof defaultVisibility];
+    }
 
-  // Experience/Teams
-  sectionVisibility.experience = getUserVisibilitySetting(
-    userVisibilitySettings,
-    'experience',
-    context.organizationId,
-    defaultVisibility.experience
-  );
-  if (!sectionVisibility.experience) {
-    reasons.experience = 'User has restricted team/experience visibility';
-  }
+    // Add reason if field is hidden
+    if (!sectionVisibility[field]) {
+      reasons[field] = `User has restricted ${field} visibility for this organization`;
+    }
+  });
 
-  // Contact information
-  sectionVisibility.contact = getUserVisibilitySetting(
-    userVisibilitySettings,
-    'contact',
-    context.organizationId,
-    defaultVisibility.contact
-  );
-  if (!sectionVisibility.contact) {
-    reasons.contact = 'Contact information is private';
-  }
+  // Name is always visible (required field)
+  sectionVisibility.name = true;
 
   // Create filtered profile based on visibility settings
   const visibleProfile: UserProfile = {
     core: {
-      name: profile.core.name,
-      photoUrl: profile.core.photoUrl,
-      mainTitle: profile.core.mainTitle,
+      name: profile.core.name, // Always visible
+      photoUrl: sectionVisibility.photo ? profile.core.photoUrl : undefined,
+      mainTitle: sectionVisibility.title ? profile.core.mainTitle : undefined,
       teamIds: sectionVisibility.experience ? profile.core.teamIds : [],
       mainSkills: sectionVisibility.skills ? profile.core.mainSkills : []
     },
-    personal: sectionVisibility.personal ? profile.personal : undefined,
-    profiles: profile.profiles // Organization-specific profiles are handled separately
+    personal: (sectionVisibility.personal || sectionVisibility.interests) ? {
+      ...profile.personal,
+      hobbies: sectionVisibility.interests ? profile.personal?.hobbies : undefined,
+      favorites: sectionVisibility.interests ? profile.personal?.favorites : undefined,
+      learning: sectionVisibility.interests ? profile.personal?.learning : undefined,
+      motto: sectionVisibility.personal ? profile.personal?.motto : undefined,
+      activities: sectionVisibility.personal ? profile.personal?.activities : undefined,
+      customFields: sectionVisibility.personal ? profile.personal?.customFields : undefined
+    } : undefined,
+    profiles: sectionVisibility.projects ? profile.profiles : {} // Organization-specific profiles
   };
 
   return {
