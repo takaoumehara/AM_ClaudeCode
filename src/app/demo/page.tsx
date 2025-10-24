@@ -46,6 +46,63 @@ export default function DemoPage() {
         </div>
       </div>
 
+      {/* Concept Explorations */}
+      <div className="max-w-7xl mx-auto px-4 py-12 sm:px-6 lg:px-8">
+        <div className="bg-white rounded-2xl shadow-lg p-8">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">Concept Lab</h2>
+              <p className="mt-2 text-gray-600 max-w-2xl">
+                Preview forward-looking UI explorations that showcase the flexibility of AboutMe Cards.
+                These concept screens are optimized for desktop viewing and highlight future state ideas.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full md:w-auto">
+              <Link
+                href="/demo/profile-grid"
+                className="group relative overflow-hidden rounded-xl border border-gray-200 bg-slate-900 text-white p-6 transition hover:shadow-xl"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold">Profile Grid Desktop</h3>
+                  <span className="rounded-full bg-white/10 px-3 py-1 text-xs uppercase tracking-wide text-slate-200">
+                    New
+                  </span>
+                </div>
+                <p className="mt-3 text-sm text-slate-200">
+                  Calculator-inspired capsule layout that snaps profiles into a dense, command-center grid.
+                </p>
+                <div className="mt-6 flex items-center text-sm text-slate-300">
+                  Explore concept
+                  <svg
+                    className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M7.5 5L12.5 10L7.5 15"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+              </Link>
+              <div className="flex flex-col justify-between rounded-xl border border-dashed border-gray-200 bg-white p-6 text-gray-500">
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-700">More concepts soon</h3>
+                  <p className="mt-3 text-sm">
+                    We&apos;re prototyping additional layouts for skills maps, motion-based onboarding, and partner showcases.
+                  </p>
+                </div>
+                <span className="mt-4 text-xs uppercase tracking-wide">Stay tuned</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Demo Accounts Section */}
       <div id="accounts" className="max-w-7xl mx-auto px-4 py-12 sm:px-6 lg:px-8">
         <div className="mb-12">
